@@ -17,7 +17,10 @@ def prune_model(model):
         if isinstance(module, nn.Linear):
             prune.ln_structured(module, name="weight", amount=0.3)  # Prune 30% trọng số
             print(f"Pruned {name}")
-    
+    for name, module in model.named_modules():
+        if isinstance(module, (nn.Conv2d, nn.Linear)):
+            prune.remove(module, "weight")  # Loại bỏ _mask và _pruned
+
     return model
 
 # Fine-tuning sau khi pruning
