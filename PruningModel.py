@@ -11,7 +11,6 @@ from Data_process import DogCatDataset
 def prune_model(model):
     for name, module in model.named_modules():
         if isinstance(module, nn.Conv2d):
-            prune.ln_structured()
             prune.ln_structured(module, name="weight", amount=0.3)  # Prune 30% trọng số
             print(f"Pruned {name}")
         if isinstance(module, nn.Linear):
@@ -26,18 +25,18 @@ def remove_pruning_reparametrization(model):
     return model
 
 # Fine-tuning sau khi pruning
-def fine_tune_pruned_model(model, train_loader, device, num_epochs=2):
+def fine_tune_pruned_model(model, train_loader, test_loader, device, num_epochs=5):
     model = prune_model(model)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)
     criterion = nn.CrossEntropyLoss()
     train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs)
     model = remove_pruning_reparametrization(model)
 
-    
+
 if __name__ == "__main__":
     # Tải mô hình đã huấn luyện
     model = SimpleCNN()
-    model = model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
+    model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
     
     # Giả lập DataLoader và optimizer
     transform = transforms.Compose([
@@ -51,5 +50,5 @@ if __name__ == "__main__":
     test_loader = DataLoader(test_dataset, batch_size=16, shuffle=False)
     
     # Fine-tuning sau khi pruning
-    fine_tune_pruned_model(model, train_loader, test_loader, torch.device("cpu"))
+    fine_tune_pruned_model(model, train_loader, test_loader, 'cuda')
     torch.save(model.state_dict(), "/kaggle/working/dog_cat_model_pruned.pth")
