@@ -113,7 +113,9 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
         criterion = nn.CrossEntropyLoss()
         # Use your train_model function; ensure it supports given signature
         train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=finetune_epochs_per_step)
-
+        latency = benchmark_latency(model, device)
+        print(f"Latency after iter {step+1}: {latency:.2f} ms")
+        
     # Final stats
     cur_total, reduction_pct = print_param_reduction(orig_total_params, model, prefix="\nFinal")
     try:

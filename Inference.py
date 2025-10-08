@@ -1,6 +1,8 @@
 import torch
 import time
-import onnxruntime as ort
+
+import onnxruntime as ort ### load thêm cả onnxruntime-gpu để thay đổi version chạy được trên gpu
+
 from DogCatClassification import SimpleCNN
 from OnnxConverter import export_to_onnx
 
