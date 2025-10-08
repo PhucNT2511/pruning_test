@@ -58,6 +58,9 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
     example_input: a tensor or tuple used for building DepGraph, e.g. torch.randn(1,3,64,64)
     """
     model.to(device)
+
+    model = rebuild_fc_layer(model, example_input, device)
+
     # report before
     tot_before, nz_before = count_params(model)
     print(f"Before prune: total params={tot_before:,}, nonzero={nz_before:,}, sparsity={(1-nz_before/tot_before)*100:.2f}%")
