@@ -33,6 +33,18 @@ def benchmark_latency(model, device, input_size=(1,3,64,64), n_warmup=10, n_run=
     latency_ms = (t1 - t0) / n_run * 1000.0
     return latency_ms
 
+def rebuild_fc_layer(model, example_input, device):
+    """Tự động rebuild layer FC sau Conv layers để tránh mismatch shape."""
+    model.eval()
+    with torch.no_grad():
+        example_input = example_input.to(device)
+        out = model.forward_until_conv(example_input)
+    new_in_features = out.view(1, -1).size(1)
+    old_out_features = model.fc1.out_features
+    model.fc1 = nn.Linear(new_in_features, old_out_features).to(device)
+    print(f"[INFO] Rebuilt fc1: in_features={new_in_features}, out_features={old_out_features}")
+    return model
+
 # ---------- main iterative prune pipeline ----------
 def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
                              device,
@@ -84,6 +96,9 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
         # Optional: re-count params & sparsity
         tot, nz = count_params(model)
         print(f"After iteration {step+1}: total={tot:,}, nonzero={nz:,}, sparsity={(1-nz/tot)*100:.2f}%")
+
+        # Rebuild fc1 layer sau mỗi bước prune để tránh shape mismatch
+        model = rebuild_fc_layer(model, example_input, device)
 
         # Fine-tune shortly to recover accuracy
         optimizer = torch.optim.Adam(model.parameters(), lr=lr)
