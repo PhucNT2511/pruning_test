@@ -89,7 +89,7 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
         optimizer = torch.optim.Adam(model.parameters(), lr=lr)
         criterion = nn.CrossEntropyLoss()
         # Use your train_model function; ensure it supports given signature
-        train_model(model, train_loader, test_loader, optimizer, criterion, device, epochs=finetune_epochs_per_step)
+        train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=finetune_epochs_per_step)
 
     # Final stats
     tot_after, nz_after = count_params(model)
