@@ -9,11 +9,16 @@ from DogCatClassification import SimpleCNN, train_model
 from Data_process import DogCatDataset
 import torchvision.transforms as transforms
 
-# ---------- helpers ----------
-def count_params(model):
-    tot = sum(p.numel() for p in model.parameters())
-    nonzero = sum(torch.count_nonzero(p).item() for p in model.parameters())
-    return tot, nonzero
+# ---------- param reduction helpers ----------
+def total_trainable_params(model):
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+def print_param_reduction(orig_total, model, prefix=""):
+    cur_total = total_trainable_params(model)
+    reduction_pct = (1 - cur_total / orig_total) * 100 if orig_total > 0 else 0.0
+    print(f"{prefix} Trainable params: {cur_total:,} ({reduction_pct:.2f}% reduced from {orig_total:,})")
+    return cur_total, reduction_pct
+
 
 def benchmark_latency(model, device, input_size=(1,3,64,64), n_warmup=10, n_run=50):
     model.eval().to(device)
@@ -59,13 +64,13 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
     example_input: a tensor or tuple used for building DepGraph, e.g. torch.randn(1,3,64,64)
     """
     model.to(device)
+    # report before
+    orig_total_params = total_trainable_params(model)
+    print(f"[INFO] Baseline trainable params: {orig_total_params:,}")
 
     model = rebuild_fc_layer(model, example_input, device)
-    ignored_layers = [model.fc1, model.fc2]
+    ignored_layers = [model.fc1, model.fc2]    
 
-    # report before
-    tot_before, nz_before = count_params(model)
-    print(f"Before prune: total params={tot_before:,}, nonzero={nz_before:,}, sparsity={(1-nz_before/tot_before)*100:.2f}%")
     try:
         orig_latency = benchmark_latency(model, device)
         print(f"Latency before: {orig_latency:.2f} ms")
@@ -98,9 +103,7 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
             print("Pruning group:", group)
             group.prune()
 
-        # Optional: re-count params & sparsity
-        tot, nz = count_params(model)
-        print(f"After iteration {step+1}: total={tot:,}, nonzero={nz:,}, sparsity={(1-nz/tot)*100:.2f}%")
+        cur_total, reduction_pct = print_param_reduction(orig_total_params, model, prefix=f"[After iter {step+1}]")
 
         # Rebuild fc1 layer sau mỗi bước prune để tránh shape mismatch
         model = rebuild_fc_layer(model, example_input, device)
@@ -112,8 +115,7 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
         train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=finetune_epochs_per_step)
 
     # Final stats
-    tot_after, nz_after = count_params(model)
-    print(f"\nFinal: total params={tot_after:,}, nonzero={nz_after:,}, sparsity={(1-nz_after/tot_after)*100:.2f}%")
+    cur_total, reduction_pct = print_param_reduction(orig_total_params, model, prefix="\nFinal")
     try:
         final_latency = benchmark_latency(model, device)
         print(f"Latency after: {final_latency:.2f} ms (delta {final_latency - orig_latency:.2f} ms)")
@@ -136,7 +138,7 @@ def seed_everything(seed=42):
 # ---------- usage ----------
 if __name__ == "__main__":
     seed_everything(42)
-    
+
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     # create model and load weights
@@ -163,9 +165,9 @@ if __name__ == "__main__":
         train_loader=train_loader,
         test_loader=test_loader,
         device=device,
-        target_sparsity=0.5,
+        target_sparsity=0.9,  # target 90% sparsity
         iterative_steps=10,
-        finetune_epochs_per_step=5,
+        finetune_epochs_per_step=10,
         lr=1e-4
     )
 
