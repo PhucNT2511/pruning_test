@@ -20,7 +20,6 @@ def prune_model(model):
     for name, module in model.named_modules():
         if isinstance(module, (nn.Conv2d, nn.Linear)):
             prune.remove(module, "weight")  # Loại bỏ _mask và _pruned
-
     return model
 
 # Fine-tuning sau khi pruning
