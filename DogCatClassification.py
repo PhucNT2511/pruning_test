@@ -11,7 +11,7 @@ class SimpleCNN(nn.Module):
         super(SimpleCNN, self).__init__()
         self.conv1 = nn.Conv2d(3, 32, kernel_size=3, stride=1, padding=1)
         self.conv2 = nn.Conv2d(32, 64, kernel_size=3, stride=1, padding=1)
-        self.fc1 = nn.Linear(64 * 32 * 32, 128)
+        self.fc1 = nn.Linear(64 * 16 * 16, 128)
         self.fc2 = nn.Linear(128, 2)  # 2 class: chó và mèo
         
     def forward(self, x):
@@ -19,7 +19,7 @@ class SimpleCNN(nn.Module):
         x = torch.max_pool2d(x, 2)
         x = torch.relu(self.conv2(x))
         x = torch.max_pool2d(x, 2)
-        x = x.view(-1, 64 * 32 * 32)
+        x = x.view(-1, 64 * 16 * 16)
         x = torch.relu(self.fc1(x))
         x = self.fc2(x)
         return x
@@ -54,7 +54,7 @@ def setup_and_train(device):
 
     # Tạo dataloader
     transform = transforms.Compose([
-        transforms.Resize((32, 32)),
+        transforms.Resize((64, 64)),
         transforms.ToTensor(),
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
