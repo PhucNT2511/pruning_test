@@ -21,7 +21,7 @@ def measure_inference_time_onnx(model, device):
     dummy_input = torch.randn(1, 3, 64, 64).to("cpu")
     
     start_time = time.time()
-    session = ort.InferenceSession("model.onnx")
+    session = ort.InferenceSession("/kaggle/working/model.onnx")
     ort_inputs = {session.get_inputs()[0].name: dummy_input.cpu().numpy()}
     session.run(None, ort_inputs)
     end_time = time.time()
@@ -33,7 +33,7 @@ if __name__ == "__main__":
     
     # Tải mô hình PyTorch và đo thời gian inference
     model = SimpleCNN().to(device)
-    model.load_state_dict(torch.load("dog_cat_model.pth"))
+    model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
     
     time_pytorch = measure_inference_time_pytorch(model, device)
     print(f"Thời gian inference với PyTorch: {time_pytorch:.6f} giây")

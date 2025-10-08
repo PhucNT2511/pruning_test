@@ -26,7 +26,7 @@ def fine_tune_pruned_model(model, train_loader, optimizer, criterion, device, nu
 
 if __name__ == "__main__":
     # Tải mô hình đã huấn luyện
-    model = torch.load("dog_cat_model.pth")
+    model = torch.load("/kaggle/working/dog_cat_model.pth")
     
     # Giả lập DataLoader và optimizer
     train_loader = None  # Tạo DataLoader tùy ý
@@ -35,4 +35,4 @@ if __name__ == "__main__":
     
     # Fine-tuning sau khi pruning
     fine_tune_pruned_model(model, train_loader, optimizer, criterion, torch.device("cpu"))
-    torch.save(model.state_dict(), "dog_cat_model_pruned.pth")
+    torch.save(model.state_dict(), "/kaggle/working/dog_cat_model_pruned.pth")

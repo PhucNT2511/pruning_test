@@ -25,7 +25,7 @@ class SimpleCNN(nn.Module):
         return x
 
 # Huấn luyện mô hình
-def train_model(model, train_loader, optimizer, criterion, device, num_epochs=10):
+def train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=10):
     model.train()
     for epoch in range(num_epochs):
         running_loss = 0.0
@@ -43,6 +43,18 @@ def train_model(model, train_loader, optimizer, criterion, device, num_epochs=10
             
             running_loss += loss.item()
         print(f"Epoch {epoch + 1}, Loss: {running_loss / len(train_loader)}")
+    model.eval()
+    correct = 0
+    total = 0
+    with torch.no_grad():
+        for inputs, labels in test_loader:
+            inputs, labels = inputs.to(device), labels.to(device)
+            outputs = model(inputs)
+            _, predicted = torch.max(outputs.data, 1)
+            total += labels.size(0)
+            correct += (predicted == labels).sum().item()
+    print(f"Accuracy on test set: {100 * correct / total}%")    
+
 
 def setup_and_train(device):
     # Cài đặt mô hình và chuyển sang device
@@ -59,13 +71,15 @@ def setup_and_train(device):
         transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
     ])
     train_dataset = DogCatDataset(transform=transform)
+    test_dataset = DogCatDataset(mode='test', transform=transform)
     train_loader = DataLoader(train_dataset, batch_size=16, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=16, shuffle=False)
 
     # Huấn luyện mô hình
-    train_model(model, train_loader, optimizer, criterion, device)
+    train_model(model, train_loader, test_loader, optimizer, criterion, device)
     return model
 
 if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = setup_and_train(device)
-    torch.save(model.state_dict(), "dog_cat_model.pth")
+    torch.save(model.state_dict(), "/kaggle/working/dog_cat_model.pth")
