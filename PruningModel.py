@@ -11,10 +11,10 @@ from Data_process import DogCatDataset
 def prune_model(model):
     for name, module in model.named_modules():
         if isinstance(module, nn.Conv2d):
-            prune.ln_structured(module, name="weight", amount=0.3)  # Prune 30% trọng số
+            prune.ln_structured(module, name="weight", amount=0.3,  n=2, dim=0)  # Prune 30% trọng số
             print(f"Pruned {name}")
         if isinstance(module, nn.Linear):
-            prune.ln_structured(module, name="weight", amount=0.3)  # Prune 30% trọng số
+            prune.ln_structured(module, name="weight", amount=0.3, n=2, dim=0)  # Prune 30% trọng số
             print(f"Pruned {name}")
     return model
 
