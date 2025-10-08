@@ -28,9 +28,8 @@ class SimpleCNN(nn.Module):
         x = torch.max_pool2d(x, 2)
         return x
 
-
 # Huấn luyện mô hình
-def train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=10):
+def train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=50):
     model.train()
     for epoch in range(num_epochs):
         running_loss = 0.0
@@ -84,7 +83,19 @@ def setup_and_train(device):
     train_model(model, train_loader, test_loader, optimizer, criterion, device)
     return model
 
+def seed_everything(seed=42):
+    import random, os
+    import numpy as np
+    random.seed(seed)
+    os.environ['PYTHONHASHSEED'] = str(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = True
+
 if __name__ == "__main__":
+    seed_everything(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = setup_and_train(device)
     torch.save(model.state_dict(), "/kaggle/working/dog_cat_model.pth")
