@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.utils.prune as prune
 import torchvision.transforms as transforms
 from torch.utils.data import DataLoader
-from DogCatClassification import train_model
+from DogCatClassification import train_model, SimpleCNN
 from Data_process import DogCatDataset
 
 
@@ -17,6 +17,9 @@ def prune_model(model):
         if isinstance(module, nn.Linear):
             prune.ln_structured(module, name="weight", amount=0.3)  # Prune 30% trọng số
             print(f"Pruned {name}")
+    return model
+
+def remove_pruning_reparametrization(model):
     for name, module in model.named_modules():
         if isinstance(module, (nn.Conv2d, nn.Linear)):
             prune.remove(module, "weight")  # Loại bỏ _mask và _pruned
@@ -30,7 +33,8 @@ def fine_tune_pruned_model(model, train_loader, optimizer, criterion, device, nu
 
 if __name__ == "__main__":
     # Tải mô hình đã huấn luyện
-    model = torch.load("/kaggle/working/dog_cat_model.pth")
+    model = SimpleCNN()
+    model = model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
     
     # Giả lập DataLoader và optimizer
     transform = transforms.Compose([
