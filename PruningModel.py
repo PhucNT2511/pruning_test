@@ -46,6 +46,7 @@ def rebuild_fc_layer(model, example_input, device):
     return model
 
 # ---------- main iterative prune pipeline ----------
+
 def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
                              device,
                              target_sparsity=0.5,
@@ -141,7 +142,7 @@ if __name__ == "__main__":
 
     # example input for DepGraph (must be on cpu, torch-pruning builds graph by running model once)
     example_inputs = torch.randn(1,3,64,64).to(device)
-
+    ignored_layers = [model.fc1, model.fc2]
     pruned_model = iterative_prune_with_tp(
         model=model,
         example_input=example_inputs,
@@ -152,7 +153,7 @@ if __name__ == "__main__":
         iterative_steps=10,
         finetune_epochs_per_step=1,
         lr=1e-4,
-        ignored_layers=None  # pass a list of modules to ignore if needed
+        ignored_layers=ignored_layers  # pass a list of modules to ignore if needed
     )
 
     # Save pruned model

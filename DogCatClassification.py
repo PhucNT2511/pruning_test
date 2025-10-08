@@ -15,11 +15,8 @@ class SimpleCNN(nn.Module):
         self.fc2 = nn.Linear(128, 2)  # 2 class: chó và mèo
         
     def forward(self, x):
-        x = torch.relu(self.conv1(x))
-        x = torch.max_pool2d(x, 2)
-        x = torch.relu(self.conv2(x))
-        x = torch.max_pool2d(x, 2)
-        x = x.view(-1, 64 * 16 * 16)
+        x = self.forward_until_conv(x)
+        x = x.view(x.size(0), -1)   # <-- dynamic flatten
         x = torch.relu(self.fc1(x))
         x = self.fc2(x)
         return x
