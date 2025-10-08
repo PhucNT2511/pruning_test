@@ -23,6 +23,14 @@ class SimpleCNN(nn.Module):
         x = torch.relu(self.fc1(x))
         x = self.fc2(x)
         return x
+    
+    def forward_until_conv(self, x):
+        x = torch.relu(self.conv1(x))
+        x = torch.max_pool2d(x, 2)
+        x = torch.relu(self.conv2(x))
+        x = torch.max_pool2d(x, 2)
+        return x
+
 
 # Huấn luyện mô hình
 def train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs=10):
