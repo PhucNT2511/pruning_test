@@ -122,7 +122,7 @@ if __name__ == "__main__":
     test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
 
     # example input for DepGraph (must be on cpu, torch-pruning builds graph by running model once)
-    example_inputs = torch.randn(1,3,64,64)
+    example_inputs = torch.randn(1,3,64,64).to(device)
 
     pruned_model = iterative_prune_with_tp(
         model=model,
