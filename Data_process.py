@@ -7,7 +7,7 @@ import cv2
 class DogCatDataset(Dataset):
     def __init__(self, mode='train', transform=None):
         self.transform = transform
-        df = pd.read_csv(f'{mode}_data.csv')
+        df = pd.read_csv(f'/kaggle/working/{mode}_data.csv')
         self.data = [i for i in df['path']]
         self.labels = [i for i in df['label']]
 
