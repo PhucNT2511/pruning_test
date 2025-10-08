@@ -1,57 +1,141 @@
+# pruning_with_torch_pruning.py
+import time
 import torch
 import torch.nn as nn
-import torch.nn.utils.prune as prune
-import torchvision.transforms as transforms
 from torch.utils.data import DataLoader
-from DogCatClassification import train_model, SimpleCNN
+import torch_pruning as tp
+
+from DogCatClassification import SimpleCNN, train_model
 from Data_process import DogCatDataset
+import torchvision.transforms as transforms
 
+# ---------- helpers ----------
+def count_params(model):
+    tot = sum(p.numel() for p in model.parameters())
+    nonzero = sum(torch.count_nonzero(p).item() for p in model.parameters())
+    return tot, nonzero
 
-# Hàm pruning cho các lớp Conv2d và Linear
-def prune_model(model):
-    for name, module in model.named_modules():
-        if isinstance(module, nn.Conv2d):
-            prune.ln_structured(module, name="weight", amount=0.3,  n=2, dim=0)  # Prune 30% trọng số
-            print(f"Pruned {name}")
-        if isinstance(module, nn.Linear):
-            prune.ln_structured(module, name="weight", amount=0.3, n=2, dim=0)  # Prune 30% trọng số
-            print(f"Pruned {name}")
+def benchmark_latency(model, device, input_size=(1,3,64,64), n_warmup=10, n_run=50):
+    model.eval().to(device)
+    inp = torch.randn(input_size).to(device)
+    # warmup
+    with torch.no_grad():
+        for _ in range(n_warmup):
+            _ = model(inp)
+    # timed runs
+    torch.cuda.synchronize() if device.type == 'cuda' else None
+    t0 = time.time()
+    with torch.no_grad():
+        for _ in range(n_run):
+            _ = model(inp)
+    torch.cuda.synchronize() if device.type == 'cuda' else None
+    t1 = time.time()
+    latency_ms = (t1 - t0) / n_run * 1000.0
+    return latency_ms
+
+# ---------- main iterative prune pipeline ----------
+def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
+                             device,
+                             target_sparsity=0.5,
+                             iterative_steps=10,
+                             finetune_epochs_per_step=1,
+                             lr=1e-4,
+                             ignored_layers=None):
+    """
+    model: nn.Module (already loaded with weights)
+    example_input: a tensor or tuple used for building DepGraph, e.g. torch.randn(1,3,64,64)
+    """
+    model.to(device)
+    # report before
+    tot_before, nz_before = count_params(model)
+    print(f"Before prune: total params={tot_before:,}, nonzero={nz_before:,}, sparsity={(1-nz_before/tot_before)*100:.2f}%")
+    try:
+        orig_latency = benchmark_latency(model, device)
+        print(f"Latency before: {orig_latency:.2f} ms")
+    except Exception as e:
+        print("Latency benchmark skipped (device issue):", e)
+
+    # Prepare pruner
+    # importance: L2 norm (p=2) per filter
+    importance = tp.importance.MagnitudeImportance(p=2)
+    # pruning_ratio (global target) will be split across iterative_steps by pruner
+    pruner = tp.pruner.MagnitudePruner(
+        model=model,
+        example_inputs=example_input,
+        importance=importance,
+        pruning_ratio=target_sparsity,
+        iterative_steps=iterative_steps,
+        ignored_layers=ignored_layers,
+        round_to=1  # round channels to multiple of 1 (no special rounding)
+    )
+
+    print("Starting iterative pruning...")
+    for step in range(iterative_steps):
+        print(f"\n=== Iteration {step+1}/{iterative_steps} ===")
+
+        # pruner.step(interactive=True) yields groups that can be pruned this iteration.
+        # each group has a .prune() method (high-level pruners handle physically removing params & updating graph)
+        for group in pruner.step(interactive=True):
+            # group is an object representing a prunable group; execute its prune()
+            # NOTE: docs warn groups must be handled sequentially
+            print("Pruning group:", group)
+            group.prune()
+
+        # Optional: re-count params & sparsity
+        tot, nz = count_params(model)
+        print(f"After iteration {step+1}: total={tot:,}, nonzero={nz:,}, sparsity={(1-nz/tot)*100:.2f}%")
+
+        # Fine-tune shortly to recover accuracy
+        optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+        criterion = nn.CrossEntropyLoss()
+        # Use your train_model function; ensure it supports given signature
+        train_model(model, train_loader, test_loader, optimizer, criterion, device, epochs=finetune_epochs_per_step)
+
+    # Final stats
+    tot_after, nz_after = count_params(model)
+    print(f"\nFinal: total params={tot_after:,}, nonzero={nz_after:,}, sparsity={(1-nz_after/tot_after)*100:.2f}%")
+    try:
+        final_latency = benchmark_latency(model, device)
+        print(f"Latency after: {final_latency:.2f} ms (delta {final_latency - orig_latency:.2f} ms)")
+    except Exception as e:
+        print("Latency benchmark skipped (device issue):", e)
+
     return model
 
-def remove_pruning_reparametrization(model):
-    for name, module in model.named_modules():
-        if isinstance(module, (nn.Conv2d, nn.Linear)):
-            prune.remove(module, "weight")  # Loại bỏ _mask và _pruned
-    return model
-
-# Fine-tuning sau khi pruning
-def fine_tune_pruned_model(model, train_loader, test_loader, device, num_epochs=5):
-    model = prune_model(model)
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)
-    criterion = nn.CrossEntropyLoss()
-    train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs)
-    model = remove_pruning_reparametrization(model)
-
-
+# ---------- usage ----------
 if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    # Tải mô hình đã huấn luyện
+    # create model and load weights
     model = SimpleCNN()
-    model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
+    model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth", map_location=device))
     model.to(device)
-    
-    # Giả lập DataLoader và optimizer
+
     transform = transforms.Compose([
-        transforms.Resize((64, 64)),    
+        transforms.Resize((64,64)),
         transforms.ToTensor(),
-        transforms.Normalize(mean=[0.5, 0.5, 0.5], std=[0.5, 0.5, 0.5])
+        transforms.Normalize([0.5]*3, [0.5]*3)
     ])
-    train_dataset = DogCatDataset(transform=transform)
-    train_loader = DataLoader(train_dataset, batch_size=16, shuffle=True)   
-    test_dataset = DogCatDataset(mode='test', transform=transform)
-    test_loader = DataLoader(test_dataset, batch_size=16, shuffle=False)
-    
-    # Fine-tuning sau khi pruning
-    fine_tune_pruned_model(model, train_loader, test_loader, device)
-    torch.save(model.state_dict(), "/kaggle/working/dog_cat_model_pruned.pth")
+    train_dataset = DogCatDataset(transform=transform, mode='train')
+    test_dataset = DogCatDataset(transform=transform, mode='test')
+    train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
+    test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
+
+    # example input for DepGraph (must be on cpu, torch-pruning builds graph by running model once)
+    example_inputs = torch.randn(1,3,64,64)
+
+    pruned_model = iterative_prune_with_tp(
+        model=model,
+        example_input=example_inputs,
+        train_loader=train_loader,
+        test_loader=test_loader,
+        device=device,
+        target_sparsity=0.5,
+        iterative_steps=10,
+        finetune_epochs_per_step=1,
+        lr=1e-4,
+        ignored_layers=None  # pass a list of modules to ignore if needed
+    )
+
+    # Save pruned model
+    torch.save(pruned_model.state_dict(), "/kaggle/working/dog_cat_model_tp_pruned.pth")
