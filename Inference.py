@@ -18,7 +18,7 @@ def measure_inference_time_pytorch(model, device):
 
 # Đo thời gian inference của mô hình ONNX
 def measure_inference_time_onnx(model, device):
-    dummy_input = torch.randn(1, 3, 64, 64).to("cpu")
+    dummy_input = torch.randn(1, 3, 64, 64).to(device)
     
     start_time = time.time()
     session = ort.InferenceSession("/kaggle/working/model.onnx")

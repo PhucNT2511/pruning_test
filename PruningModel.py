@@ -35,10 +35,11 @@ def fine_tune_pruned_model(model, train_loader, test_loader, device, num_epochs=
 
 if __name__ == "__main__":
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    
+
     # Tải mô hình đã huấn luyện
     model = SimpleCNN()
     model.load_state_dict(torch.load("/kaggle/working/dog_cat_model.pth"))
+    model.to(device)
     
     # Giả lập DataLoader và optimizer
     transform = transforms.Compose([
