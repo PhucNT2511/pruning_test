@@ -26,11 +26,14 @@ def remove_pruning_reparametrization(model):
     return model
 
 # Fine-tuning sau khi pruning
-def fine_tune_pruned_model(model, train_loader, optimizer, criterion, device, num_epochs=2):
+def fine_tune_pruned_model(model, train_loader, device, num_epochs=2):
     model = prune_model(model)
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)  # Giảm learning rate khi fine-tuning
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.0001)
+    criterion = nn.CrossEntropyLoss()
     train_model(model, train_loader, test_loader, optimizer, criterion, device, num_epochs)
+    model = remove_pruning_reparametrization(model)
 
+    
 if __name__ == "__main__":
     # Tải mô hình đã huấn luyện
     model = SimpleCNN()
@@ -46,11 +49,7 @@ if __name__ == "__main__":
     train_loader = DataLoader(train_dataset, batch_size=16, shuffle=True)   
     test_dataset = DogCatDataset(mode='test', transform=transform)
     test_loader = DataLoader(test_dataset, batch_size=16, shuffle=False)
-
-
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
-    criterion = nn.CrossEntropyLoss()
     
     # Fine-tuning sau khi pruning
-    fine_tune_pruned_model(model, train_loader, test_loader, optimizer, criterion, torch.device("cpu"))
+    fine_tune_pruned_model(model, train_loader, test_loader, torch.device("cpu"))
     torch.save(model.state_dict(), "/kaggle/working/dog_cat_model_pruned.pth")
