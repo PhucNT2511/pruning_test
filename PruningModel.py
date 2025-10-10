@@ -81,7 +81,8 @@ def iterative_prune_with_tp(model, example_input, train_loader, test_loader,
     # importance: L2 norm (p=2) per filter
     importance = tp.importance.MagnitudeImportance(p=2)
     # pruning_ratio (global target) will be split across iterative_steps by pruner
-    pruner = tp.pruner.MagnitudePruner(
+    # pruner = tp.pruner.MagnitudePruner đã test
+    pruner = tp.pruner.StructuredPruner(
         model=model,
         example_inputs=example_input,
         importance=importance,
